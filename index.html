@@ -31,6 +31,11 @@ table{width:100%;border-collapse:collapse;min-width:600px}th,td{padding:10px 12p
 .podium-points{font-weight:900;color:#fff;font-size:clamp(12px,2.8vw,17px)}.podium-wins{color:#9bb2ca;font-size:12px;margin-top:3px}
 .rank-cell img.rank{width:clamp(74px,14vw,112px);height:auto;max-height:42px;object-fit:contain;margin:0;vertical-align:middle}
 @media(max-width:520px){.podium{gap:5px}.podium-card{padding:9px 4px;border-radius:9px}table{min-width:560px}th,td{padding:8px 7px}.player-cell{min-width:0}}
+
+.admin-launch{display:block;margin:10px auto 0;background:#082746;border:1px solid #168bd0;color:#eaf8ff;border-radius:8px;padding:9px 18px;font-weight:800;cursor:pointer}
+.admin-panel{display:none;margin:16px 0 20px;padding:16px;border:1px solid #168bd0;border-radius:12px;background:linear-gradient(145deg,#07182b,#030b18);box-shadow:0 0 16px #007bff33}
+.admin-panel.open{display:block}.admin-panel h2{margin:0 0 12px;color:#eaf8ff}.admin-panel input{width:100%;min-width:0;background:#07182b;color:#fff;border:1px solid #087dca;border-radius:8px;padding:11px;font-size:16px;margin:5px 0 10px}.admin-panel button{background:linear-gradient(180deg,#087ec5,#06345d);border:1px solid #168bd0;color:#fff;border-radius:8px;padding:10px 14px;font-weight:800;cursor:pointer;margin:4px 5px 4px 0}.admin-panel button.secondary{background:#10243a}.admin-panel button.danger{background:#4b1820;border-color:#a33}.admin-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.admin-grid label{font-size:13px;color:#b9dfff}.admin-status{font-size:14px;color:#b9dfff;margin:8px 0;min-height:20px}.admin-list{margin-top:12px;max-height:300px;overflow:auto;border:1px solid #17466b;border-radius:8px}.admin-list-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;border-bottom:1px solid #17466b;font-size:14px}.admin-list-row:last-child{border-bottom:0}.admin-list-row span{min-width:0;overflow-wrap:anywhere}.admin-hidden{display:none!important}@media(max-width:520px){.admin-grid{grid-template-columns:1fr}.admin-panel{padding:12px}}
+
 </style>
 </head>
 <body>
@@ -41,6 +46,32 @@ table{width:100%;border-collapse:collapse;min-width:600px}th,td{padding:10px 12p
 </header>
 <main>
 <nav aria-label="GTL-Bereiche" class="nav-tabs"><button class="active" data-view="view-ranking" type="button">🏆 RANGLISTE</button><button data-view="view-times" type="button">🗓️ TURNIERZEITEN</button><button data-view="view-points" type="button">🎯 PUNKTESYSTEM</button></nav>
+<button class="admin-launch" id="adminToggle" type="button">🔐 GTL-ADMIN</button>
+<section class="admin-panel" id="adminPanel" aria-label="GTL-Administration">
+  <h2>GTL-Administration</h2>
+  <div id="adminLogin">
+    <p style="color:#9bb2ca;margin:0 0 8px">Melde dich mit deinem angelegten Supabase-Benutzer an.</p>
+    <label for="adminEmail">E-Mail</label><input id="adminEmail" type="email" autocomplete="username" placeholder="Admin-E-Mail">
+    <label for="adminPassword">Passwort</label><input id="adminPassword" type="password" autocomplete="current-password" placeholder="Passwort">
+    <button id="adminLoginButton" type="button">Anmelden</button>
+  </div>
+  <div id="adminTools" class="admin-hidden">
+    <div class="admin-status" id="adminWelcome">Angemeldet.</div>
+    <form id="playerForm">
+      <input id="playerName" maxlength="80" required placeholder="Spielername">
+      <div class="admin-grid">
+        <label>Punkte<input id="playerPoints" type="number" min="0" step="1" value="0" required></label>
+        <label>Siege<input id="playerWins" type="number" min="0" step="1" value="0" required></label>
+      </div>
+      <button id="savePlayerButton" type="submit">Spieler hinzufügen</button>
+      <button id="cancelEditButton" class="secondary admin-hidden" type="button">Abbrechen</button>
+    </form>
+    <button id="importPlayersButton" class="secondary admin-hidden" type="button">Vorhandene Rangliste importieren</button>
+    <div class="admin-list" id="adminPlayerList"></div>
+    <button id="adminLogoutButton" class="secondary" type="button">Abmelden</button>
+  </div>
+  <div class="admin-status" id="adminStatus" role="status" aria-live="polite"></div>
+</section>
 <section class="view-panel active" id="view-ranking"><div class="toolbar">
 <input aria-label="Spieler suchen" id="search" placeholder="Spieler suchen …" type="search"/>
 <select aria-label="Rang filtern" id="filter"><option value="">Alle Ränge</option><option>Non Rank</option><option>Bronze</option><option>Silver</option><option>Gold</option><option>Platin</option><option>Diamant</option><option>Master</option><option>Elite</option></select>
@@ -54,7 +85,11 @@ table{width:100%;border-collapse:collapse;min-width:600px}th,td{padding:10px 12p
 
 <p class="foot">GERMAN TOURNAMENT LEAGUE · Rangliste · Stand: manuell zu aktualisieren</p>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+const SUPABASE_URL = "https://xshvxvaqedslqovqdydr.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_vqo3cFmHsce509XOQh83bA_N0DLRYoR";
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const players = [
 ["Stephan k",425,2],["Marco Fries",400,1],["Dejan Markovic",225,1],["Georg Stö",225,1],["Heissam El Dor",225,1],["Kepper",225,1],["Sven Thun",200,1],["Fabian Kunkel",175,1],["Mathias Ahrens-Tramp",150,0],["Maurice Bär",150,1],["Florin S",135,0],["Sven Janßen",100,0],["Björn Ehbrecht",100,0],["Andreas Marnett",75,0],["Toby S",75,0],["Don Sniper",70,0],["HELLZ 666",70,0],["Jean Pierre",50,0],["Phillip Frommholz",50,0],["DAVE",35,0],["Dennis Kogoy",25,0],["Luis Auclair",25,0],["Marc Ossiacher",25,0],["Marius Drost",25,0],["Marvin Bäßler",25,0],["Patrick Schlichting",25,0],["Tim Griesa",25,0],["Timo Janzen",25,0],["Tobias Metzger",25,0],["Marco Klammer",25,0],["Marek Melzer",20,0],["Thomas R",20,0],["Andi Wolfertstetter",10,0],["Davis Demond",10,0],["Dennis G The Menace",10,0],["Kilian Weber",10,0],["Lukas Osterbrink",10,0],["Raphael Thiem-Schröder",10,0],["Tomáš Hobza",10,0],["Uli Taylor",10,0],["Abdi77 Rohde",10,0],["Martin Draxler",10,0]
 ];
@@ -72,6 +107,8 @@ function getRank(points) {
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, ch => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[ch]));
 }
+let activePlayers = players.map(player => [...player]);
+let editingPlayerId = null;
 function render() {
   const search = document.getElementById('search');
   const filter = document.getElementById('filter');
@@ -79,9 +116,12 @@ function render() {
   if (!search || !filter || !rows) return;
   const query = search.value.trim().toLocaleLowerCase('de');
   const selectedRank = filter.value;
-  const all = players.map((player, index) => {
-    const points = Number(player[1]) || 0;
-    return { name: player[0], points, wins: Number(player[2]) || 0, place: index + 1, rank: getRank(points) };
+  const all = activePlayers.map((player, index) => {
+    const isArray = Array.isArray(player);
+    const name = isArray ? player[0] : player.name;
+    const points = Number(isArray ? player[1] : player.points) || 0;
+    const wins = Number(isArray ? player[2] : player.wins) || 0;
+    return { id: isArray ? null : player.id, name, points, wins, place: index + 1, rank: getRank(points) };
   });
   const filtered = all.filter(player => player.place > 3 && player.name.toLocaleLowerCase('de').includes(query) && (!selectedRank || player.rank[0] === selectedRank));
   rows.innerHTML = filtered.map(player => `<tr><td class="pos">${player.place}</td><td><span class="player-name">${escapeHtml(player.name)}</span></td><td class="rank-cell"><img class="rank" src="${badgeImages[player.rank[1]]}" alt="${player.rank[0]}" loading="lazy"></td><td class="points">${player.points}</td><td>${player.wins}</td></tr>`).join('') || '<tr><td colspan="5">Keine Spieler gefunden</td></tr>';
@@ -98,13 +138,93 @@ function setView(viewId) {
   const subtitle = document.querySelector('.subtitle');
   if (subtitle) subtitle.textContent = titles[viewId] || 'RANGLISTE';
 }
-document.addEventListener('DOMContentLoaded', () => {
-  const search = document.getElementById('search');
-  const filter = document.getElementById('filter');
+const $ = id => document.getElementById(id);
+function setAdminStatus(message, isError=false) {
+  const el = $('adminStatus'); if (el) { el.textContent = message; el.style.color = isError ? '#ff9b9b' : '#9fe5b5'; }
+}
+async function loadPlayers() {
+  const { data, error } = await supabaseClient.from('players').select('id,name,points,wins').order('points', {ascending:false}).order('id', {ascending:true});
+  if (error) { setAdminStatus('Datenbankfehler beim Laden der Rangliste: ' + error.message, true); return; }
+  activePlayers = data || [];
+  render();
+  const importButton = $('importPlayersButton');
+  if (importButton) importButton.classList.toggle('admin-hidden', activePlayers.length !== 0);
+  renderAdminList();
+}
+function renderAdminList() {
+  const list = $('adminPlayerList'); if (!list) return;
+  if (!activePlayers.length) { list.innerHTML = '<div class="admin-list-row">Noch keine Spieler in der Datenbank.</div>'; return; }
+  list.innerHTML = activePlayers.map(p => `<div class="admin-list-row"><span><b>${escapeHtml(p.name)}</b><br>${Number(p.points)||0} Punkte · ${Number(p.wins)||0} Siege</span><span><button type="button" data-edit="${p.id}" class="secondary">Bearbeiten</button><button type="button" data-delete="${p.id}" class="danger">Löschen</button></span></div>`).join('');
+}
+async function checkAdminSession() {
+  const { data: { user } } = await supabaseClient.auth.getUser();
+  if (!user) { $('adminLogin').classList.remove('admin-hidden'); $('adminTools').classList.add('admin-hidden'); return; }
+  const { data, error } = await supabaseClient.rpc('is_gtl_admin');
+  if (error || data !== true) {
+    $('adminLogin').classList.remove('admin-hidden'); $('adminTools').classList.add('admin-hidden');
+    setAdminStatus('Dieser Benutzer hat keine GTL-Adminrechte. Bitte mit dem berechtigten Konto anmelden.', true);
+    await supabaseClient.auth.signOut(); return;
+  }
+  $('adminLogin').classList.add('admin-hidden'); $('adminTools').classList.remove('admin-hidden');
+  $('adminWelcome').textContent = 'Als GTL-Administrator angemeldet.';
+  setAdminStatus('Adminzugang bestätigt.');
+  await loadPlayers();
+}
+function resetPlayerForm() {
+  editingPlayerId = null; $('playerForm').reset(); $('playerPoints').value = '0'; $('playerWins').value = '0';
+  $('savePlayerButton').textContent = 'Spieler hinzufügen'; $('cancelEditButton').classList.add('admin-hidden');
+}
+document.addEventListener('DOMContentLoaded', async () => {
+  const search = $('search'); const filter = $('filter');
   if (search) search.addEventListener('input', render);
   if (filter) filter.addEventListener('change', render);
   document.querySelectorAll('.nav-tabs button').forEach(button => button.addEventListener('click', () => setView(button.dataset.view)));
   render();
+  await loadPlayers();
+  $('adminToggle').addEventListener('click', () => $('adminPanel').classList.toggle('open'));
+  $('adminLoginButton').addEventListener('click', async () => {
+    const email = $('adminEmail').value.trim(); const password = $('adminPassword').value;
+    if (!email || !password) { setAdminStatus('Bitte E-Mail und Passwort eingeben.', true); return; }
+    setAdminStatus('Anmeldung läuft …');
+    const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+    if (error) { setAdminStatus('Anmeldung fehlgeschlagen: ' + error.message, true); return; }
+    $('adminPassword').value = ''; await checkAdminSession();
+  });
+  $('adminLogoutButton').addEventListener('click', async () => { await supabaseClient.auth.signOut(); $('adminLogin').classList.remove('admin-hidden'); $('adminTools').classList.add('admin-hidden'); setAdminStatus('Abgemeldet.'); });
+  $('playerForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const payload = { name: $('playerName').value.trim(), points: Number($('playerPoints').value), wins: Number($('playerWins').value) };
+    if (!payload.name || !Number.isInteger(payload.points) || payload.points < 0 || !Number.isInteger(payload.wins) || payload.wins < 0) { setAdminStatus('Bitte gültige Spielerwerte eingeben.', true); return; }
+    const result = editingPlayerId
+      ? await supabaseClient.from('players').update(payload).eq('id', editingPlayerId)
+      : await supabaseClient.from('players').insert(payload);
+    if (result.error) { setAdminStatus('Speichern fehlgeschlagen: ' + result.error.message, true); return; }
+    resetPlayerForm(); await loadPlayers(); setAdminStatus('Spielerdaten gespeichert.');
+  });
+  $('cancelEditButton').addEventListener('click', resetPlayerForm);
+  $('adminPlayerList').addEventListener('click', async event => {
+    const editButton = event.target.closest('[data-edit]'); const deleteButton = event.target.closest('[data-delete]');
+    if (editButton) {
+      const p = activePlayers.find(item => String(item.id) === editButton.dataset.edit); if (!p) return;
+      editingPlayerId = p.id; $('playerName').value = p.name; $('playerPoints').value = p.points; $('playerWins').value = p.wins;
+      $('savePlayerButton').textContent = 'Änderungen speichern'; $('cancelEditButton').classList.remove('admin-hidden'); $('playerName').focus();
+    }
+    if (deleteButton) {
+      const p = activePlayers.find(item => String(item.id) === deleteButton.dataset.delete); if (!p || !confirm(`Spieler „${p.name}“ wirklich löschen?`)) return;
+      const { error } = await supabaseClient.from('players').delete().eq('id', p.id);
+      if (error) { setAdminStatus('Löschen fehlgeschlagen: ' + error.message, true); return; }
+      await loadPlayers(); setAdminStatus('Spieler gelöscht.');
+    }
+  });
+  $('importPlayersButton').addEventListener('click', async () => {
+    if (activePlayers.length) { setAdminStatus('Import nur möglich, wenn die Datenbank leer ist.', true); return; }
+    if (!confirm('Die 42 Spieler aus der bisherigen HTML-Rangliste importieren?')) return;
+    const payload = players.map(([name, points, wins]) => ({ name, points, wins }));
+    const { error } = await supabaseClient.from('players').insert(payload);
+    if (error) { setAdminStatus('Import fehlgeschlagen: ' + error.message, true); return; }
+    await loadPlayers(); setAdminStatus('42 Spieler erfolgreich importiert.');
+  });
+  await checkAdminSession();
 });
 </script>
 </body></html>
