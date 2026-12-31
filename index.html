@@ -85,7 +85,24 @@ table{width:100%;border-collapse:collapse;min-width:600px}th,td{padding:10px 12p
 @media(max-width:380px){.schedule-row{gap:5px}.schedule-day,.schedule-row strong{font-size:11px}.schedule-icon,.clock-icon{font-size:17px}.league-row{grid-template-columns:24px minmax(0,1fr) auto;padding:5px}.league-row strong{font-size:9px}.deduction-grid{gap:4px}}
 
 </style>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>\n</head>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>\n
+<style>
+#view-minigames .mini-game-card{max-width:680px;margin:18px auto;padding:clamp(14px,3vw,24px);border:1px solid #087dca;border-radius:20px;background:linear-gradient(145deg,#071b32,#030b18);box-shadow:0 0 24px #007bff22}
+.mini-game-head{display:flex;align-items:center;justify-content:space-between;font-size:clamp(20px,4vw,28px);font-weight:900;color:#eaf8ff;text-shadow:0 0 12px #00aaff}
+.mini-pill{font-size:11px;letter-spacing:1px;padding:7px 10px;border:1px solid #00aaff;border-radius:20px;color:#7edcff}
+.mini-hint,.dart-footnote{color:#9bb2ca;text-align:center;font-size:13px;line-height:1.5}
+.mini-scoreboard{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0}
+.mini-scoreboard>div{background:#0b2540;border:1px solid #145487;border-radius:12px;padding:12px 5px;text-align:center}
+.mini-scoreboard small{display:block;color:#9bb2ca;font-size:10px;letter-spacing:.7px}.mini-scoreboard strong{display:block;font-size:clamp(24px,6vw,34px);color:#fff;margin-top:4px;font-variant-numeric:tabular-nums}
+.dartboard-wrap{position:relative;width:min(100%,430px);margin:12px auto;touch-action:none;user-select:none;filter:drop-shadow(0 0 16px #007bff44)}
+#dartboard,#dartOverlay{display:block;width:100%;height:auto}#dartOverlay{position:absolute;inset:0;pointer-events:none}
+.dart-controls{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.dart-controls button{min-width:130px}
+.dart-message{margin:14px 0 8px;padding:12px;border-radius:10px;background:#0a2945;border:1px solid #087dca;text-align:center;font-weight:700;color:#9fe5ff}
+.dart-throws{min-height:38px;text-align:center;color:#dcecff;font-size:13px}.dart-footnote{margin-bottom:0}
+@media(max-width:420px){.mini-scoreboard strong{font-size:25px}.dart-controls button{flex:1}}
+</style>
+
+</head>
 <body>
 <header>
 <div class="flag">🇩🇪</div>
@@ -104,6 +121,7 @@ table{width:100%;border-collapse:collapse;min-width:600px}th,td{padding:10px 12p
   <button data-view="view-times" type="button">🗓️ TURNIERZEITEN</button>
   <button data-view="view-tournaments" type="button">🎯 TURNIERE</button>
   <button data-view="view-points" type="button">📊 PUNKTESYSTEM</button>
+  <button data-view="view-minigames" type="button">🎮 MINISPIELE</button>
 </nav>
 <section class="admin-panel" id="adminPanel" aria-label="GTL-Administration">
   <h2>GTL-Administration</h2>
@@ -232,6 +250,21 @@ table{width:100%;border-collapse:collapse;min-width:600px}th,td{padding:10px 12p
 
 
 
+
+<section class="view-panel info-panel" id="view-minigames">
+  <h2 class="info-title">🎮 GTL MINISPIELE</h2>
+  <div class="mini-game-card">
+    <div class="mini-game-head"><span>🎯 GTL 501</span><span class="mini-pill">DOUBLE OUT</span></div>
+    <p class="mini-hint">Ziele mit dem Finger oder der Maus. Ziehe kurz zurück und lasse los, um deinen Dart zu werfen.</p>
+    <div class="mini-scoreboard"><div><small>RESTPUNKTE</small><strong id="dartRemaining">501</strong></div><div><small>AUFNAHME</small><strong id="dartVisit">0</strong></div><div><small>DARTS</small><strong id="dartCount">0 / 3</strong></div></div>
+    <div class="dartboard-wrap"><svg id="dartboard" viewBox="0 0 300 300" role="img" aria-label="Interaktive Dartscheibe"></svg><svg id="dartOverlay" viewBox="0 0 300 300" aria-hidden="true"></svg></div>
+    <div class="dart-controls"><button id="dartNewGame" type="button">Neues Spiel</button><button id="dartUndo" class="secondary" type="button" disabled>Letzten Dart zurück</button></div>
+    <div class="dart-message" id="dartMessage" role="status" aria-live="polite">Bereit? Dein erster Dart wartet.</div>
+    <div class="dart-throws" id="dartThrows">Noch keine Würfe</div>
+    <p class="dart-footnote">Trainingsmodus · 501 Punkte · Double Out · Bust-Regel aktiv</p>
+  </div>
+</section>
+
 <p class="foot">GERMAN TOURNAMENT LEAGUE · Rangliste · Stand: manuell zu aktualisieren</p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -283,7 +316,7 @@ function render() {
 function setView(viewId) {
   document.querySelectorAll('.nav-tabs button').forEach(button => button.classList.toggle('active', button.dataset.view === viewId));
   document.querySelectorAll('.view-panel').forEach(panel => panel.classList.toggle('active', panel.id === viewId));
-  const titles = {'view-ranking':'RANGLISTE','view-times':'TURNIERZEITEN','view-tournaments':'TURNIERE','view-points':'PUNKTESYSTEM'};
+  const titles = {'view-ranking':'RANGLISTE','view-times':'TURNIERZEITEN','view-tournaments':'TURNIERE','view-points':'PUNKTESYSTEM','view-minigames':'MINISPIELE'};
   const subtitle = document.querySelector('.subtitle');
   if (subtitle) subtitle.textContent = titles[viewId] || 'RANGLISTE';
 }
@@ -805,4 +838,37 @@ document.addEventListener('DOMContentLoaded', async () => {
   await checkAdminSession();
 });
 </script>
+
+<script>
+(()=>{
+const svg=document.getElementById('dartboard'); if(!svg)return;
+const NS='http://www.w3.org/2000/svg', cx=150,cy=150;
+const values=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+const el=(tag,attrs={})=>{const n=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,v));return n};
+function wedge(r1,r2,a1,a2,fill){const p=(r,a)=>[cx+r*Math.cos(a),cy+r*Math.sin(a)],q1=p(r2,a1),q2=p(r2,a2),q3=p(r1,a2),q4=p(r1,a1);return el('path',{d:`M${q1} A${r2},${r2} 0 0 1 ${q2} L${q3} A${r1},${r1} 0 0 0 ${q4}Z`,fill,stroke:'#111', 'stroke-width':'.8'})}
+svg.append(el('circle',{cx,cy,r:146,fill:'#090b0d',stroke:'#9ba7ae','stroke-width':3}));
+for(let i=0;i<20;i++){let a=(-Math.PI/2)+(i*Math.PI/10),b=a+Math.PI/10;svg.append(wedge(14,140,a,b,i%2?'#171b1d':'#d7d4c8'));svg.append(wedge(84,94,a,b,i%2?'#bd252b':'#18834b'));svg.append(wedge(54,64,a,b,i%2?'#bd252b':'#18834b'));let mid=a+Math.PI/20;let t=el('text',{x:cx+128*Math.cos(mid),y:cy+128*Math.sin(mid)+4,fill:'#fff','font-size':10,'font-weight':700,'text-anchor':'middle'});t.textContent=values[i];svg.append(t)}
+svg.append(el('circle',{cx,cy,r:14,fill:'#16834b',stroke:'#ddd','stroke-width':1}));svg.append(el('circle',{cx,cy,r:6,fill:'#c32632',stroke:'#ddd','stroke-width':1}));
+const overlay=document.getElementById('dartOverlay'),remainingEl=document.getElementById('dartRemaining'),visitEl=document.getElementById('dartVisit'),countEl=document.getElementById('dartCount'),msg=document.getElementById('dartMessage'),throwsEl=document.getElementById('dartThrows');
+let remaining=501,visit=0,darts=0,history=[],turn=[],drag=null;
+function polar(e){let r=svg.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*300,y:(e.clientY-r.top)/r.height*300}}
+function scoreAt(x,y){let dx=x-cx,dy=y-cy,r=Math.hypot(dx,dy);if(r>140)return {score:0,label:'MISS',double:false};if(r<=6)return {score:50,label:'BULL',double:true};if(r<=14)return {score:25,label:'25',double:false};let angle=(Math.atan2(dy,dx)+Math.PI/2+Math.PI*2)%(Math.PI*2),idx=Math.floor(angle/(Math.PI/10))%20,n=values[idx],mult=r>=126?2:r>=84&&r<=94?3:r>=54&&r<=64?3:1;return {score:n*mult,label:(mult===3?'T':mult===2?'D':'S')+n,double:mult===2}}
+function update(){remainingEl.textContent=remaining;visitEl.textContent=visit;countEl.textContent=darts+' / 3';throwsEl.textContent=turn.length?turn.map(t=>t.label+' ('+t.score+')').join(' · '):'Noch keine Würfe';document.getElementById('dartUndo').disabled=!history.length}
+function dartMark(x,y,label){overlay.innerHTML='';overlay.append(el('circle',{cx:x,cy:y,r:5,fill:'#00c8ff',stroke:'#fff','stroke-width':2}));let t=el('text',{x:x+9,y:y-8,fill:'#fff','font-size':11,'font-weight':800,'paint-order':'stroke','stroke':'#001326','stroke-width':3});t.textContent=label;overlay.append(t)}
+function newGame(){remaining=501;visit=0;darts=0;history=[];turn=[];overlay.innerHTML='';msg.textContent='Neues Leg gestartet. Viel Erfolg!';update()}
+function throwDart(pt,pull){let result=scoreAt(pt.x,pt.y),before=remaining,after=remaining-result.score;history.push({remaining,visit,darts,turn:[...turn],overlay:overlay.innerHTML});if(after<0||after===1||(after===0&&!result.double)){remaining=before;msg.textContent='BUST! Aufnahme zählt nicht – zurück auf '+before+'.';turn=[];darts=0;visit=0;overlay.innerHTML='';update();return}
+remaining=after;visit+=result.score;darts++;turn.push(result);dartMark(pt.x,pt.y,result.label);
+if(remaining===0){msg.textContent='🎯 CHECKOUT! Leg gewonnen!';}
+else if(darts===3){msg.textContent='Aufnahme: '+visit+' Punkte. Weiter geht’s!';visit=0;darts=0;turn=[];}
+else msg.textContent=result.label+' – '+result.score+' Punkte. Noch '+remaining+' übrig.';
+update()}
+svg.addEventListener('pointerdown',e=>{if(remaining===0)return;drag={start:polar(e),last:polar(e),time:performance.now()};svg.setPointerCapture(e.pointerId)});
+svg.addEventListener('pointermove',e=>{if(!drag)return;drag.last=polar(e);overlay.innerHTML='';let p=drag.last;overlay.append(el('line',{x1:drag.start.x,y1:drag.start.y,x2:p.x,y2:p.y,stroke:'#00c8ff','stroke-width':2,'stroke-dasharray':'5 4'}));overlay.append(el('circle',{cx:p.x,cy:p.y,r:4,fill:'#00c8ff'}))});
+svg.addEventListener('pointerup',e=>{if(!drag)return;let p=drag.last,dx=p.x-drag.start.x,dy=p.y-drag.start.y,dist=Math.hypot(dx,dy),elapsed=Math.max(50,performance.now()-drag.time);drag=null;let wobble=Math.min(8,dist*.035+Math.abs(120-elapsed)*.012);p.x=Math.max(2,Math.min(298,p.x+(Math.random()-.5)*wobble));p.y=Math.max(2,Math.min(298,p.y+(Math.random()-.5)*wobble));throwDart(p,{dist,elapsed})});
+document.getElementById('dartNewGame').addEventListener('click',newGame);
+document.getElementById('dartUndo').addEventListener('click',()=>{let h=history.pop();if(!h)return;remaining=h.remaining;visit=h.visit;darts=h.darts;turn=h.turn;overlay.innerHTML=h.overlay;msg.textContent='Letzter Wurf zurückgenommen.';update()});
+update();
+})();
+</script>
+
 </body></html>
