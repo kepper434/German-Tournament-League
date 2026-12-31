@@ -397,24 +397,63 @@ function updateTournamentCountdowns() {
 let tournamentCountdownTimer = null;
 
 function parseTournamentScreenshotText(text) {
-  const clean = text.replace(/\r/g,' ').replace(/[|]/g,'I').replace(/\s+/g,' ').trim();
-  const nameMatch = clean.match(/([A-Z0-9][A-Z0-9 #_-]{3,80}?(?:GTL|CUP|TOURNAMENT)[A-Z0-9 #_-]*)/i);
-  if (nameMatch) $('tournamentName').value = nameMatch[1].trim().replace(/\s{2,}/g,' ');
+  const raw = String(text || '').replace(/\r/g, '\n');
+  const clean = raw.replace(/[|]/g,'I').replace(/[ \t]+/g,' ').trim();
+
+  // Turniername: zuerst die markante Cup-/GTL-Zeile suchen.
+  const lines = raw.split('\n').map(x => x.trim()).filter(Boolean);
+  const nameLine = lines.find(x => /(?:CUP|TOURNAMENT|GTL)/i.test(x) && x.length >= 5);
+  const nameMatch = nameLine ? nameLine.match(/[A-Z0-9][A-Z0-9 #_-]{3,90}/i) : null;
+  if (nameMatch) $('tournamentName').value = nameMatch[0].trim().replace(/\s{2,}/g,' ');
+
+  // Datum erkennen und für die Zeit-Suche als Anker verwenden.
+  let dateEnd = -1;
   const dateMatch = clean.match(/\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{4})\b/i);
   if (dateMatch) {
     const months = {jan:'01',feb:'02',mar:'03',apr:'04',may:'05',jun:'06',jul:'07',aug:'08',sep:'09',oct:'10',nov:'11',dec:'12'};
     $('tournamentDate').value = `${dateMatch[3]}-${months[dateMatch[2].slice(0,3).toLowerCase()]}-${dateMatch[1].padStart(2,'0')}`;
+    dateEnd = dateMatch.index + dateMatch[0].length;
   } else {
     const numericDate = clean.match(/\b(\d{1,2})[./-](\d{1,2})[./-](\d{4})\b/);
-    if (numericDate) $('tournamentDate').value = `${numericDate[3]}-${numericDate[2].padStart(2,'0')}-${numericDate[1].padStart(2,'0')}`;
+    if (numericDate) {
+      $('tournamentDate').value = `${numericDate[3]}-${numericDate[2].padStart(2,'0')}-${numericDate[1].padStart(2,'0')}`;
+      dateEnd = numericDate.index + numericDate[0].length;
+    }
   }
-  const timeMatch = clean.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
-  if (timeMatch) $('tournamentTime').value = `${timeMatch[1].padStart(2,'0')}:${timeMatch[2]}`;
+
+  // Nicht die iPhone-Uhr oben im Statusbalken nehmen:
+  // die Turnierzeit steht im Text direkt hinter dem Turnierdatum.
+  const afterDate = dateEnd >= 0 ? clean.slice(dateEnd, dateEnd + 500) : clean;
+  const timeCandidates = [...afterDate.matchAll(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g)];
+  const eventTime = timeCandidates.find(m => !/from\s*$/i.test(afterDate.slice(Math.max(0,m.index-12),m.index)));
+  if (eventTime) $('tournamentTime').value = `${eventTime[1].padStart(2,'0')}:${eventTime[2]}`;
+
   const formatMatch = clean.match(/\b(Knockout|501(?:\s*(?:DO|Double\s*Out|Master\s*Out))?|Round\s*Robin|Group\s*Stage|League)\b/i);
   if (formatMatch) $('tournamentFormat').value = formatMatch[1].replace(/\s+/g,' ').trim();
-  const passwordMatch = clean.match(/\bPASSWORD\b\s*[:\-]?\s*([A-Z0-9]{4,20})/i);
-  if (passwordMatch) $('tournamentPassword').value = passwordMatch[1];
-  return { name:!!nameMatch, date:!!dateMatch, time:!!timeMatch, format:!!formatMatch, password:!!passwordMatch };
+
+  // Passwort direkt nach der Überschrift PASSWORD suchen; OCR kann Leerzeichen
+  // zwischen Ziffern einfügen oder O/0 verwechseln.
+  const passwordHeader = clean.match(/PASS(?:W[O0]RD|WORD)\b/i);
+  let passwordValue = '';
+  if (passwordHeader) {
+    const passwordArea = clean.slice(passwordHeader.index + passwordHeader[0].length, passwordHeader.index + passwordHeader[0].length + 140);
+    const digitMatch = passwordArea.match(/(?:\d[\s-]*){4,8}/);
+    if (digitMatch) passwordValue = digitMatch[0].replace(/\D/g,'');
+  }
+  if (passwordValue.length < 4) {
+    // Fallback: typische sechsstellige DartCounter-Passwörter am Ende der OCR-Zeile.
+    const allDigits = [...clean.matchAll(/\b\d{6,8}\b/g)];
+    if (allDigits.length) passwordValue = allDigits[allDigits.length - 1][0];
+  }
+  if (passwordValue.length >= 4) $('tournamentPassword').value = passwordValue;
+
+  return {
+    name:!!nameMatch,
+    date:dateEnd >= 0,
+    time:!!eventTime,
+    format:!!formatMatch,
+    password:passwordValue.length >= 4
+  };
 }
 async function readTournamentScreenshot() {
   const file = $('tournamentScreenshot').files?.[0];
@@ -423,12 +462,64 @@ async function readTournamentScreenshot() {
   if (!window.Tesseract) { status.textContent = 'Texterkennung konnte nicht geladen werden. Prüfe deine Internetverbindung und lade die Seite neu.'; return; }
   status.textContent = 'Screenshot wird gelesen … bitte kurz warten.';
   try {
-    const result = await window.Tesseract.recognize(file, 'eng');
-    const found = parseTournamentScreenshotText(result.data.text || '');
-    const missing = Object.entries(found).filter(([,ok])=>!ok).map(([key])=>({name:'Turniername',date:'Datum',time:'Uhrzeit',format:'Format',password:'Passwort'}[key]));
+    const image = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = URL.createObjectURL(file);
+    });
+    const makeCrop = (topRatio, heightRatio) => {
+      const canvas = document.createElement('canvas');
+      const sx = 0;
+      const sy = Math.floor(image.height * topRatio);
+      const sw = image.width;
+      const sh = Math.floor(image.height * heightRatio);
+      canvas.width = sw * 2;
+      canvas.height = sh * 2;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      return canvas;
+    };
+
+    // Upper crop excludes the phone status bar, preventing its clock from being read as event time.
+    const detailsCrop = makeCrop(0.10, 0.66);
+    // Separate password crop focuses on the PASSWORD panel instead of unrelated digits elsewhere.
+    const passwordCrop = makeCrop(0.66, 0.25);
+
+    const detailsResult = await window.Tesseract.recognize(detailsCrop, 'eng');
+    const detailsText = detailsResult.data.text || '';
+    const detected = parseTournamentScreenshotText(detailsText);
+
+    const passwordResult = await window.Tesseract.recognize(passwordCrop, 'eng', {
+      tessedit_char_whitelist: 'PASSWORDpassword0123456789 '
+    });
+    const passwordText = String(passwordResult.data.text || '').replace(/\r/g, '\n');
+    const passwordLines = passwordText.split('\n').map(x => x.trim()).filter(Boolean);
+    let password = '';
+    const headerIndex = passwordLines.findIndex(x => /pass(?:w[o0]rd|word)/i.test(x));
+    if (headerIndex >= 0) {
+      const following = passwordLines.slice(headerIndex + 1, headerIndex + 4).join(' ');
+      const digits = following.match(/(?:\d[\s-]*){4,8}/);
+      if (digits) password = digits[0].replace(/\D/g,'');
+    }
+    if (!password) {
+      const candidates = [...passwordText.matchAll(/\b\d{6,8}\b/g)];
+      if (candidates.length) password = candidates[0][0];
+    }
+    if (password.length >= 4) {
+      $('tournamentPassword').value = password;
+      detected.password = true;
+    } else {
+      detected.password = false;
+    }
+
+    const missing = Object.entries(detected).filter(([,ok])=>!ok).map(([key])=>({name:'Turniername',date:'Datum',time:'Uhrzeit',format:'Format',password:'Passwort'}[key]));
     status.textContent = missing.length
       ? 'Erkennung abgeschlossen. Bitte kontrolliere die Felder; nicht sicher erkannt: ' + missing.join(', ') + '.'
       : 'Alle Turnierangaben wurden erkannt. Bitte vor dem Veröffentlichen kontrollieren.';
+    URL.revokeObjectURL(image.src);
   } catch (error) {
     status.textContent = 'Screenshot konnte nicht ausgelesen werden: ' + (error.message || error);
   }
