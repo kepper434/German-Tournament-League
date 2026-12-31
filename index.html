@@ -400,11 +400,30 @@ function parseTournamentScreenshotText(text) {
   const raw = String(text || '').replace(/\r/g, '\n');
   const clean = raw.replace(/[|]/g,'I').replace(/[ \t]+/g,' ').trim();
 
-  // Turniername: zuerst die markante Cup-/GTL-Zeile suchen.
+  // Turniername: gezielt die Überschrift mit CUP bevorzugen.
+  // Nicht die Beschreibung darunter wählen, nur weil dort ebenfalls "GTL" steht.
   const lines = raw.split('\n').map(x => x.trim()).filter(Boolean);
-  const nameLine = lines.find(x => /(?:CUP|TOURNAMENT|GTL)/i.test(x) && x.length >= 5);
-  const nameMatch = nameLine ? nameLine.match(/[A-Z0-9][A-Z0-9 #_-]{3,90}/i) : null;
-  if (nameMatch) $('tournamentName').value = nameMatch[0].trim().replace(/\s{2,}/g,' ');
+  const titleLine = lines.find(x => /\bCUP\b/i.test(x))
+    || lines.find(x => /\bTOURNAMENT\b/i.test(x))
+    || lines.find(x => /\bGTL\b/i.test(x));
+  let nameValue = '';
+  if (titleLine) {
+    // Titelzeilen beginnen normalerweise direkt mit dem Turniernamen.
+    // OCR-Nachlauf wie "CHECK-IN STARTS IN" oder andere UI-Texte abschneiden.
+    nameValue = titleLine
+      .replace(/^(?:[^\w]*)([A-Z0-9][A-Z0-9 #_.-]{2,90})$/i, '$1')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+    const cupPos = nameValue.toUpperCase().indexOf('CUP');
+    if (cupPos >= 0) {
+      const prefix = nameValue.slice(0, cupPos).trim();
+      const suffix = nameValue.slice(cupPos + 3).trim();
+      nameValue = `${prefix ? prefix + ' ' : ''}CUP${suffix ? ' ' + suffix : ''}`;
+    }
+    if (nameValue.length > 80) nameValue = nameValue.slice(0,80).trim();
+    if (nameValue) $('tournamentName').value = nameValue;
+  }
+  const nameMatch = nameValue ? [nameValue] : null;
 
   // Datum erkennen und für die Zeit-Suche als Anker verwenden.
   let dateEnd = -1;
