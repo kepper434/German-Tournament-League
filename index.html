@@ -88,9 +88,18 @@ document.querySelector('#settingsBtn').addEventListener('click',()=>{adminPanel.
 document.querySelector('#closeAdmin').addEventListener('click',()=>{adminPanel.hidden=true;});
 document.querySelector('#unlockAdmin').addEventListener('click',()=>{if(document.querySelector('#adminPassword').value==='9162'){document.querySelector('#uploadArea').hidden=false;document.querySelector('#importStatus').textContent='Admin-Bereich freigeschaltet.';}else{document.querySelector('#importStatus').textContent='Falsches Passwort.';}});
 function parseCSV(text){
- const first=text.replace(/^\\uFEFF/,'').split(/\\r?\\n/,1)[0];const delim=(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?';':',';
+ const clean=text.replace(/^\uFEFF/,'');
+ const first=clean.split(/\r?\n/,1)[0];
+ const delim=(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?';':',';
  const rows=[];let row=[],cell='',quoted=false;
- for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'&&quoted&&text[i+1]==='"'){cell+='"';i++;}else if(ch==='"')quoted=!quoted;else if(ch===delim&&!quoted){row.push(cell);cell='';}else if((ch==='\\n'||ch==='\\r')&&!quoted){if(ch==='\\r'&&text[i+1]==='\\n')i++;row.push(cell);if(row.some(v=>v.trim()))rows.push(row);row=[];cell='';}else cell+=ch;}
+ for(let i=0;i<clean.length;i++){
+  const ch=clean[i];
+  if(ch==='"'&&quoted&&clean[i+1]==='"'){cell+='"';i++;}
+  else if(ch==='"')quoted=!quoted;
+  else if(ch===delim&&!quoted){row.push(cell);cell='';}
+  else if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&clean[i+1]==='\n')i++;row.push(cell);if(row.some(v=>v.trim()))rows.push(row);row=[];cell='';}
+  else cell+=ch;
+ }
  row.push(cell);if(row.some(v=>v.trim()))rows.push(row);return rows;
 }
 document.querySelector('#csvFile').addEventListener('change',async e=>{
@@ -99,7 +108,7 @@ document.querySelector('#csvFile').addEventListener('change',async e=>{
  const header=rows[0].map(norm);let ni=header.findIndex(x=>['spieler','name','player','spielername'].includes(x));let pi=header.findIndex(x=>['punkte','punktezahl','points','gesamtpunkte'].includes(x));let wi=header.findIndex(x=>['siege','wins','turniersiege'].includes(x));
  let data=rows;
  if(ni>=0&&pi>=0){data=rows.slice(1);}else{ni=0;pi=1;wi=2;}
- const imported=data.map(r=>[String(r[ni]||'').trim(),Number(String(r[pi]||'0').trim().replace(/\\./g,'').replace(',','.'))||0,wi>=0?(Number(String(r[wi]||'0').trim().replace(',','.'))||0):0]).filter(p=>p[0]);
+ const imported=data.map(r=>[String(r[ni]||'').trim(),Number(String(r[pi]||'0').trim().replace(/\./g,'').replace(',','.'))||0,wi>=0?(Number(String(r[wi]||'0').trim().replace(',','.'))||0):0]).filter(p=>p[0]);
  if(!imported.length){document.querySelector('#importStatus').textContent='Keine gültigen Spieler gefunden. Benötigte Spalten: Spieler/Name und Punkte, optional Siege.';return;}
  players=imported;document.querySelector('#search').value='';document.querySelector('#filter').value='';render();document.querySelector('#importStatus').textContent=`${imported.length} Spieler importiert. Reihenfolge aus Excel übernommen; Rangsymbole automatisch aktualisiert.`;
 });
