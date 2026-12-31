@@ -538,13 +538,28 @@ async function readTournamentScreenshot() {
   }
 }
 
+function extractDartCounterUrl(value) {
+  const text = String(value || '').trim();
+  // Extract only the actual URL even if DartCounter copied a label before it.
+  const match = text.match(/https?:\/\/(?:www\.)?dartcounter\.app\/tournaments\/online\/[A-Za-z0-9_-]+/i);
+  return match ? match[0].replace(/^http:/i, 'https:') : '';
+}
+
+function cleanTournamentUrlField() {
+  const field = $('tournamentUrl');
+  if (!field) return '';
+  const extracted = extractDartCounterUrl(field.value);
+  if (extracted) field.value = extracted;
+  return extracted;
+}
+
 async function saveTournament(event) {
   event.preventDefault();
   if (!isGtlAdmin) return;
   const date = $('tournamentDate').value;
   const time = $('tournamentTime').value;
-  const url = $('tournamentUrl').value.trim();
-  if (!/^https:\/\/dartcounter\.app\/tournaments\/online\//i.test(url)) {
+  const url = cleanTournamentUrlField();
+  if (!url || !/^https:\/\/dartcounter\.app\/tournaments\/online\/[A-Za-z0-9_-]+$/i.test(url)) {
     $('tournamentAdminStatus').textContent = 'Bitte einen gültigen DartCounter-Online-Turnierlink eintragen.';
     return;
   }
@@ -601,6 +616,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     $('settingsToggle').setAttribute('aria-expanded', 'false');
   });
   $('tournamentForm').addEventListener('submit', saveTournament);
+  // When the user pastes DartCounter's share text, keep only the URL in the field.
+  $('tournamentUrl').addEventListener('input', cleanTournamentUrlField);
+  $('tournamentUrl').addEventListener('change', cleanTournamentUrlField);
+  $('tournamentUrl').addEventListener('blur', cleanTournamentUrlField);
   $('readTournamentScreenshot').addEventListener('click', readTournamentScreenshot);
   updateTournamentCountdowns();
   if (tournamentCountdownTimer) clearInterval(tournamentCountdownTimer);
