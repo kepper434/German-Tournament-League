@@ -58,7 +58,7 @@ table{width:100%;border-collapse:collapse;min-width:600px}th,td{padding:10px 12p
   <div id="adminTools" class="admin-hidden">
     <div class="admin-status" id="adminWelcome">Angemeldet.</div>
     <form id="playerForm">
-      <input id="playerName" maxlength="80" required placeholder="Spielername">
+      <input id="playerName" maxlength="80" required placeholder="Spielername eingeben oder auswählen …" list="playerNameSuggestions" autocomplete="off" aria-label="Spielername – Vorschläge erscheinen beim Tippen"><datalist id="playerNameSuggestions"></datalist>
       <div class="admin-grid">
         <label>Punkte<input id="playerPoints" type="number" min="0" step="1" value="0" required></label>
         <label>Siege<input id="playerWins" type="number" min="0" step="1" value="0" required></label>
@@ -155,6 +155,8 @@ function renderAdminList() {
   const list = $('adminPlayerList'); if (!list) return;
   if (!activePlayers.length) { list.innerHTML = '<div class="admin-list-row">Noch keine Spieler in der Datenbank.</div>'; return; }
   list.innerHTML = activePlayers.map(p => `<div class="admin-list-row"><span><b>${escapeHtml(p.name)}</b><br>${Number(p.points)||0} Punkte · ${Number(p.wins)||0} Siege</span><span><button type="button" data-edit="${p.id}" class="secondary">Bearbeiten</button><button type="button" data-delete="${p.id}" class="danger">Löschen</button></span></div>`).join('');
+  const suggestions = $('playerNameSuggestions');
+  if (suggestions) suggestions.innerHTML = activePlayers.map(p => `<option value="${escapeHtml(p.name).replace(/"/g, '&quot;')}"></option>`).join('');
 }
 async function checkAdminSession() {
   const { data: { user } } = await supabaseClient.auth.getUser();
@@ -200,6 +202,18 @@ document.addEventListener('DOMContentLoaded', async () => {
       : await supabaseClient.from('players').insert(payload);
     if (result.error) { setAdminStatus('Speichern fehlgeschlagen: ' + result.error.message, true); return; }
     resetPlayerForm(); await loadPlayers(); setAdminStatus('Spielerdaten gespeichert.');
+  });
+  $('playerName').addEventListener('change', () => {
+    const enteredName = $('playerName').value.trim();
+    const existing = activePlayers.find(p => p.name.trim().toLocaleLowerCase('de-DE') === enteredName.toLocaleLowerCase('de-DE'));
+    if (!existing) return;
+    editingPlayerId = existing.id;
+    $('playerName').value = existing.name;
+    $('playerPoints').value = existing.points;
+    $('playerWins').value = existing.wins;
+    $('savePlayerButton').textContent = 'Änderungen speichern';
+    $('cancelEditButton').classList.remove('admin-hidden');
+    setAdminStatus(`Bestehenden Spieler „${existing.name}“ ausgewählt – Werte bearbeiten und speichern.`);
   });
   $('cancelEditButton').addEventListener('click', resetPlayerForm);
   $('adminPlayerList').addEventListener('click', async event => {
