@@ -26,7 +26,7 @@ table{width:100%;border-collapse:collapse;min-width:600px}th,td{padding:10px 12p
 .podium-1{border-color:#f2c94c;box-shadow:0 0 18px #d5a90066}
 .podium-2{border-color:#c8d3df}.podium-3{border-color:#c77c42}
 .podium-medal{font-size:clamp(22px,5vw,36px)}.podium-place{font-weight:900;font-size:clamp(10px,2.4vw,14px);letter-spacing:1px;color:#b9dfff}
-.podium-name{font-weight:900;font-size:clamp(15px,3.8vw,21px);line-height:1.15;overflow-wrap:anywhere;margin:7px 0}
+.podium-name{font-weight:900;font-size:clamp(15px,3.8vw,21px);line-height:1.15;overflow-wrap:anywhere;margin:7px 0;min-height:2.3em;display:flex;align-items:center;justify-content:center}
 .podium-card img{display:block;width:min(100%,112px);height:auto;max-height:38px;object-fit:contain;margin:5px auto}
 .podium-points{font-weight:900;color:#fff;font-size:clamp(12px,2.8vw,17px)}.podium-wins{color:#9bb2ca;font-size:12px;margin-top:3px}
 .rank-cell img.rank{width:clamp(74px,14vw,112px);height:auto;max-height:42px;object-fit:contain;margin:0;vertical-align:middle}
@@ -545,11 +545,12 @@ async function readTournamentScreenshot() {
 }
 
 function extractDartCounterUrl(value) {
-  const text = String(value || '').trim();
-  // Accept a bare URL, a DartCounter share sentence, or a copied HTML link.
+  const text = String(value || '').replace(/\u00a0/g, ' ').trim();
+  // Search for the domain anywhere in the pasted share text. Also accept
+  // DartCounter's URL when the protocol is omitted or touches the word "tournament".
   const match = text.match(/(?:https?:\/\/)?(?:www\.)?dartcounter\.app\/tournaments\/online\/([A-Za-z0-9_-]+)/i);
   if (!match) return '';
-  return `https://dartcounter.app/tournaments/online/${match[1]}`;
+  return 'https://dartcounter.app/tournaments/online/' + match[1];
 }
 
 function cleanTournamentUrlField() {
@@ -561,14 +562,31 @@ function cleanTournamentUrlField() {
 }
 
 function handleTournamentUrlPaste(event) {
-  const plain = event.clipboardData?.getData('text/plain') || event.clipboardData?.getData('text') || '';
-  const html = event.clipboardData?.getData('text/html') || '';
+  const clipboard = event.clipboardData || event.dataTransfer;
+  const plain = clipboard?.getData('text/plain') || clipboard?.getData('text') || '';
+  const html = clipboard?.getData('text/html') || '';
   const hrefs = [...html.matchAll(/href\s*=\s*["']([^"']+)["']/gi)].map(m => m[1]);
-  const extracted = extractDartCounterUrl(plain) || hrefs.map(extractDartCounterUrl).find(Boolean) || '';
-  if (!extracted) return;
-  event.preventDefault();
-  $('tournamentUrl').value = extracted;
-  $('tournamentAdminStatus').textContent = 'DartCounter-Link übernommen.';
+  const extracted = extractDartCounterUrl(plain)
+    || hrefs.map(extractDartCounterUrl).find(Boolean)
+    || '';
+  if (extracted) {
+    event.preventDefault();
+    $('tournamentUrl').value = extracted;
+    $('tournamentAdminStatus').textContent = 'DartCounter-Link übernommen.';
+  } else {
+    // Let Safari paste normally; the input/change/submit handlers retry extraction.
+    setTimeout(cleanTournamentUrlField, 0);
+  }
+}
+
+function handleTournamentUrlBeforeInput(event) {
+  if (event.inputType !== 'insertFromPaste') return;
+  const pasted = event.dataTransfer?.getData('text/plain') || '';
+  const extracted = extractDartCounterUrl(pasted);
+  if (extracted) {
+    event.preventDefault();
+    $('tournamentUrl').value = extracted;
+  }
 }
 
 async function saveTournament(event) {
@@ -636,7 +654,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
   $('tournamentForm').addEventListener('submit', saveTournament);
   // When the user pastes DartCounter's share text, keep only the URL in the field.
-  $('tournamentUrl').addEventListener('paste', handleTournamentUrlPaste);
+  $('tournamentUrl').addEventListener('paste', handleTournamentUrlPaste, true);
+  $('tournamentUrl').addEventListener('beforeinput', handleTournamentUrlBeforeInput);
   $('tournamentUrl').addEventListener('input', () => setTimeout(cleanTournamentUrlField, 0));
   $('tournamentUrl').addEventListener('change', cleanTournamentUrlField);
   $('tournamentUrl').addEventListener('blur', cleanTournamentUrlField);
