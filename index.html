@@ -287,7 +287,7 @@ table{width:100%;border-collapse:collapse;min-width:600px}th,td{padding:10px 12p
       <small id="dartLifetimeDarts">0 Darts geworfen · Bust-Aufnahmen zählen als 0 Punkte · Reset beim Aktualisieren</small>
     </div>
     <div class="dart-turn-result" id="dartTurnResult" role="status" aria-live="polite" hidden></div>
-    <div class="dart-controls"><button id="dartNewGame" type="button">Neues Spiel</button><button id="dartUndo" class="secondary" type="button" disabled>Letzten Dart zurück</button></div>
+    <div class="dart-controls"><button id="dartNewGame" type="button">Neues Spiel</button></div>
     <div class="dart-message" id="dartMessage" role="status" aria-live="polite">Bereit? Dein erster Dart wartet.</div>
     <div class="dart-throws" id="dartThrows">Noch keine Würfe</div>
     <p class="dart-footnote">Trainingsmodus · Original-Dartscheibe · Single / Double / Triple korrekt kalibriert · Double Out</p>
@@ -881,14 +881,14 @@ const polar=(r,a)=>[cx+r*Math.cos(a),cy+r*Math.sin(a)];
 const wedge=(r1,r2,a1,a2,fill)=>{const p=(r,a)=>[cx+r*Math.cos(a),cy+r*Math.sin(a)],q1=p(r2,a1),q2=p(r2,a2),q3=p(r1,a2),q4=p(r1,a1);return el('path',{d:`M${q1} A${r2},${r2} 0 0 1 ${q2} L${q3} A${r1},${r1} 0 0 0 ${q4}Z`,fill,stroke:'#111','stroke-width':'.8'})};
 const remainingEl=document.getElementById('dartRemaining'),visitEl=document.getElementById('dartVisit'),countEl=document.getElementById('dartCount'),msg=document.getElementById('dartMessage'),throwsEl=document.getElementById('dartThrows');
 const turnResultEl=document.getElementById('dartTurnResult');let turnResultTimer=null;
-let remaining=501,visit=1,darts=0,history=[],turn=[],drag=null,visitStart=501,flight=false,advanceTimer=null,scoreTimer=null,visitsCompleted=0,sessionPoints=0,sessionDarts=0,lifetimePoints=0,lifetimeDarts=0,lifetimeVisits=0,lifetimeLegDarts=0,legNumber=1;
+let remaining=501,visit=1,darts=0,turn=[],drag=null,visitStart=501,flight=false,advanceTimer=null,scoreTimer=null,visitsCompleted=0,sessionPoints=0,sessionDarts=0,lifetimePoints=0,lifetimeDarts=0,lifetimeVisits=0,lifetimeLegDarts=0,legNumber=1;
 const sensitivityProfiles={slow:{threshold:.19,travel:100,maxTravel:72,label:'Langsam: benötigt einen kräftigeren Wisch und bewegt den Dart etwas kontrollierter.'},normal:{threshold:.12,travel:125,maxTravel:90,label:'Normal: ausgewogene Reaktion auf deine Wischbewegung.'},fast:{threshold:.065,travel:150,maxTravel:105,label:'Schnell: reagiert bereits auf einen leichteren Wisch.'}};
 const sensitivitySelect=document.getElementById('dartSensitivity'),sensitivityHint=document.getElementById('dartSensitivityHint');
 function currentSensitivity(){return sensitivityProfiles[sensitivitySelect.value]||sensitivityProfiles.normal}
 sensitivitySelect.addEventListener('change',()=>{sensitivityHint.textContent=currentSensitivity().label; if(drag){drag=null;flightLayer.replaceChildren();}});
 function point(e){const r=overlay.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*300,y:(e.clientY-r.top)/r.height*300}}
 function scoreAt(x,y){const dx=x-cx,dy=y-cy,r=Math.hypot(dx,dy);if(r>113)return {score:0,label:'MISS',double:false};if(r<=5)return {score:50,label:'BULL',double:true};if(r<=10.7)return {score:25,label:'25',double:false};let angle=(Math.atan2(dy,dx)+Math.PI/2+Math.PI*2)%(Math.PI*2),idx=Math.floor((angle+Math.PI/20)/(Math.PI/10))%20,n=values[idx],mult=r>=106.2?2:(r>=63.5&&r<=70.7?3:1);return {score:n*mult,label:(mult===3?'T':mult===2?'D':'S')+n,double:mult===2}}
-function update(){remainingEl.textContent=remaining;visitEl.textContent=visit;countEl.textContent=darts+' / 3';throwsEl.textContent=turn.length?turn.map(t=>t.label+' ('+t.score+')').join(' · '):'Noch keine Würfe';document.getElementById('dartUndo').disabled=!history.length;document.getElementById('dartLifetimePoints').textContent=lifetimePoints;document.getElementById('dartLifetimeAverage').textContent=lifetimeDarts?(lifetimePoints/lifetimeDarts*3).toFixed(1):'0.0';document.getElementById('dartLifetimeVisits').textContent=lifetimeVisits;document.getElementById('dartLifetimeDarts').textContent=lifetimeDarts+' Darts geworfen · Bust-Aufnahmen zählen als 0 Punkte · Reset beim Aktualisieren'}
+function update(){remainingEl.textContent=remaining;visitEl.textContent=visit;countEl.textContent=darts+' / 3';throwsEl.textContent=turn.length?turn.map(t=>t.label+' ('+t.score+')').join(' · '):'Noch keine Würfe';document.getElementById('dartLifetimePoints').textContent=lifetimePoints;document.getElementById('dartLifetimeAverage').textContent=lifetimeDarts?(lifetimePoints/lifetimeDarts*3).toFixed(1):'0.0';document.getElementById('dartLifetimeVisits').textContent=lifetimeVisits;document.getElementById('dartLifetimeDarts').textContent=lifetimeDarts+' Darts geworfen · Bust-Aufnahmen zählen als 0 Punkte · Reset beim Aktualisieren'}
 function makeDart(x,y,angle,opacity=1){return el('image',{href:DART,x:x-17,y:y-75,width:34,height:150,opacity,preserveAspectRatio:'xMidYMid meet',transform:`rotate(${angle-90} ${x} ${y})`})}
 function preview(x,y,angle){flightLayer.replaceChildren(makeDart(x,y,angle,1))}
 function mark(x,y,label,angle){const c=el('circle',{cx:x,cy:y,r:1.8,fill:'#00aaff',stroke:'#fff','stroke-width':.8});stuckLayer.append(c);const t=el('text',{x:x+5,y:y-5,fill:'#fff','font-size':8,'font-weight':800,'paint-order':'stroke',stroke:'#001326','stroke-width':2});t.textContent=label;stuckLayer.append(t)}
@@ -896,7 +896,7 @@ function showBoardScore(score){const g=el('g',{});const r=el('rect',{x:78,y:128,
 function showLegSummary(){const box=document.getElementById('dartLegSummary');box.hidden=false;document.getElementById('dartLegDarts').textContent=lifetimeLegDarts;document.getElementById('dartLegAverage').textContent=(501/lifetimeLegDarts*3).toFixed(1);document.getElementById('dartLegDetail').textContent='Leg '+legNumber+' · Checkout geschafft'}
 function nextVisit(){if(remaining===0)return;visit++;darts=0;turn=[];visitStart=remaining;stuckLayer.replaceChildren();flightLayer.replaceChildren();msg.textContent='Nächste Aufnahme – weiter geht’s!';update()}
 function finishTurn(bust=false){if(bust){lifetimeVisits++;remaining=visitStart;msg.textContent='BUST! Aufnahme ungültig – Punkte zurückgesetzt.';turnResultEl.hidden=true;clearTimeout(turnResultTimer)}else{visitsCompleted++;const visitScore=turn.reduce((sum,t)=>sum+t.score,0);sessionPoints+=visitScore;sessionDarts+=3;lifetimePoints+=visitScore;lifetimeVisits++;msg.textContent='Aufnahme beendet. Wirf den nächsten Dart für die nächste Aufnahme.';showBoardScore(visitScore);turnResultEl.hidden=true}update()}
-function applyThrow(pt,angle=-90){if(remaining===0)return;const result=scoreAt(pt.x,pt.y),after=remaining-result.score;history.push({remaining,visit,darts,visitStart,turn:[...turn],overlay:stuckLayer.innerHTML,visitsCompleted,sessionPoints,sessionDarts,lifetimePoints,lifetimeDarts,lifetimeVisits,lifetimeLegDarts,legNumber});lifetimeDarts++;lifetimeLegDarts++;
+function applyThrow(pt,angle=-90){if(remaining===0)return;const result=scoreAt(pt.x,pt.y),after=remaining-result.score;lifetimeDarts++;lifetimeLegDarts++;
  if(after<0||after===1||(after===0&&!result.double)){darts=3;turn=[];flightLayer.replaceChildren();finishTurn(true);return}
  remaining=after;darts++;turn.push(result);flightLayer.replaceChildren();mark(pt.x,pt.y,result.label,angle);
  if(remaining===0){const legDarts=lifetimeLegDarts;const visitScore=turn.reduce((sum,t)=>sum+t.score,0);sessionPoints+=visitScore;sessionDarts+=darts;lifetimePoints+=visitScore;lifetimeVisits++;msg.textContent='🎯 CHECKOUT! Leg gewonnen!';document.getElementById('dartLegSummary').hidden=false;document.getElementById('dartLegDarts').textContent=legDarts;document.getElementById('dartLegAverage').textContent=(501/legDarts*3).toFixed(1);document.getElementById('dartLegDetail').textContent='Leg '+legNumber+' · Checkout geschafft';showBoardScore(visitScore);update();return}
@@ -904,13 +904,36 @@ function applyThrow(pt,angle=-90){if(remaining===0)return;const result=scoreAt(p
  else msg.textContent=result.label+' – '+result.score+' Punkte. Noch '+remaining+' übrig.';
  update()}
 function clamp(v){return Math.max(3,Math.min(297,v))}
-function launch(from,to,angle){if(darts>=3)nextVisit();flight=true;const start=performance.now(),distance=Math.hypot(to.x-from.x,to.y-from.y),duration=Math.max(190,Math.min(310,190+distance*.75)),startAngle=angle-12;function frame(now){const t=Math.min(1,(now-start)/duration),ease=t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2,arc=Math.sin(Math.PI*t)*Math.min(5,distance*.035),x=from.x+(to.x-from.x)*ease,y=from.y+(to.y-from.y)*ease-arc,rotation=startAngle+(angle-startAngle)*ease;flightLayer.replaceChildren(makeDart(x,y,rotation));if(t<1)requestAnimationFrame(frame);else{flight=false;flightLayer.replaceChildren();applyThrow(to,angle)}}requestAnimationFrame(frame)}
+function launch(from,to,angle){
+ if(darts>=3)nextVisit();
+ flight=true;
+ const start=performance.now();
+ const distance=Math.hypot(to.x-from.x,to.y-from.y);
+ const duration=Math.max(230,Math.min(360,220+distance*.62));
+ const startAngle=angle-9;
+ function frame(now){
+  const t=Math.min(1,(now-start)/duration);
+  // Quintic smoothstep: soft take-off and natural settling at the board.
+  const ease=t*t*t*(t*(t*6-15)+10);
+  const arc=Math.sin(Math.PI*t)*Math.min(7,distance*.045);
+  const x=from.x+(to.x-from.x)*ease;
+  const y=from.y+(to.y-from.y)*ease-arc;
+  const rotation=startAngle+(angle-startAngle)*ease;
+  flightLayer.replaceChildren(makeDart(x,y,rotation));
+  if(t<1) requestAnimationFrame(frame);
+  else {
+   flight=false;
+   flightLayer.replaceChildren();
+   applyThrow(to,angle);
+  }
+ }
+ requestAnimationFrame(frame);
+}
 overlay.addEventListener('pointerdown',e=>{if(remaining===0||flight)return;e.preventDefault();const p=point(e);drag={start:p,last:p,prev:p,lastTime:performance.now(),prevTime:performance.now()};overlay.setPointerCapture(e.pointerId);preview(p.x,p.y,-90)});
 overlay.addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();const now=performance.now(),p=point(e);drag.prev=drag.last;drag.prevTime=drag.lastTime;drag.last=p;drag.lastTime=now;const dx=p.x-drag.prev.x,dy=p.y-drag.prev.y,angle=Math.atan2(dy,dx)*180/Math.PI;preview(p.x,p.y,Math.hypot(dx,dy)>0.3?angle:-90)});
 function release(e){if(!drag)return;e.preventDefault();const d=drag;drag=null;const p=point(e),dt=Math.max(8,d.lastTime-d.prevTime),vx=(d.last.x-d.prev.x)/dt,vy=(d.last.y-d.prev.y)/dt,speed=Math.hypot(vx,vy),profile=currentSensitivity();if(speed<profile.threshold){flightLayer.replaceChildren();msg.textContent='Wisch etwas schneller, um den Dart zu werfen.';return}const travel=Math.min(profile.maxTravel,speed*profile.travel),to={x:clamp(p.x+vx/speed*travel),y:clamp(p.y+vy/speed*travel)},angle=Math.atan2(vy,vx)*180/Math.PI;launch(d.last,to,angle)}
 overlay.addEventListener('pointerup',release);overlay.addEventListener('pointercancel',()=>{drag=null;flightLayer.replaceChildren()});
-document.getElementById('dartNewGame').addEventListener('click',()=>{clearTimeout(advanceTimer);clearTimeout(turnResultTimer);turnResultEl.hidden=true;remaining=501;visit=1;darts=0;visitStart=501;history=[];turn=[];drag=null;flight=false;visitsCompleted=0;sessionPoints=0;sessionDarts=0;if(lifetimeLegDarts>0)legNumber++;lifetimeLegDarts=0;stuckLayer.replaceChildren();scoreLayer.replaceChildren();flightLayer.replaceChildren();clearTimeout(scoreTimer);document.getElementById('dartLegSummary').hidden=true;msg.textContent='Neues Leg gestartet. Ziehe den Dart und schnippe zum Werfen.';update()});
-document.getElementById('dartUndo').addEventListener('click',()=>{clearTimeout(advanceTimer);const h=history.pop();if(!h)return;remaining=h.remaining;visit=h.visit;darts=h.darts;visitStart=h.visitStart;turn=h.turn;visitsCompleted=h.visitsCompleted;sessionPoints=h.sessionPoints;sessionDarts=h.sessionDarts;lifetimePoints=h.lifetimePoints;lifetimeDarts=h.lifetimeDarts;lifetimeVisits=h.lifetimeVisits;lifetimeLegDarts=h.lifetimeLegDarts;legNumber=h.legNumber;document.getElementById('dartLegSummary').hidden=true;stuckLayer.replaceChildren();scoreLayer.replaceChildren();flightLayer.replaceChildren();clearTimeout(scoreTimer);if(h.overlay){const temp=el('g',{});temp.innerHTML=h.overlay;while(temp.firstChild)stuckLayer.append(temp.firstChild)}msg.textContent='Letzter Dart zurückgenommen.';update()});
+document.getElementById('dartNewGame').addEventListener('click',()=>{clearTimeout(advanceTimer);clearTimeout(turnResultTimer);turnResultEl.hidden=true;remaining=501;visit=1;darts=0;visitStart=501;turn=[];drag=null;flight=false;visitsCompleted=0;sessionPoints=0;sessionDarts=0;if(lifetimeLegDarts>0)legNumber++;lifetimeLegDarts=0;stuckLayer.replaceChildren();scoreLayer.replaceChildren();flightLayer.replaceChildren();clearTimeout(scoreTimer);document.getElementById('dartLegSummary').hidden=true;msg.textContent='Neues Leg gestartet. Ziehe den Dart und schnippe zum Werfen.';update()});
 update();
 })();
 </script>
