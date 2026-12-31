@@ -26,8 +26,8 @@ table{width:100%;border-collapse:collapse;min-width:600px}th,td{padding:10px 12p
 .podium-1{border-color:#f2c94c;box-shadow:0 0 18px #d5a90066}
 .podium-2{border-color:#c8d3df}.podium-3{border-color:#c77c42}
 .podium-medal{font-size:clamp(22px,5vw,36px)}.podium-place{font-weight:900;font-size:clamp(10px,2.4vw,14px);letter-spacing:1px;color:#b9dfff}
-.podium-name{font-weight:900;font-size:clamp(12px,3vw,18px);overflow-wrap:anywhere;margin:5px 0}
-.podium-card img{display:block;width:min(100%,150px);height:auto;max-height:52px;object-fit:contain;margin:4px auto}
+.podium-name{font-weight:900;font-size:clamp(15px,3.8vw,21px);line-height:1.15;overflow-wrap:anywhere;margin:7px 0}
+.podium-card img{display:block;width:min(100%,112px);height:auto;max-height:38px;object-fit:contain;margin:5px auto}
 .podium-points{font-weight:900;color:#fff;font-size:clamp(12px,2.8vw,17px)}.podium-wins{color:#9bb2ca;font-size:12px;margin-top:3px}
 .rank-cell img.rank{width:clamp(74px,14vw,112px);height:auto;max-height:42px;object-fit:contain;margin:0;vertical-align:middle}
 @media(max-width:520px){.podium{gap:5px}.podium-card{padding:9px 4px;border-radius:9px}table{min-width:560px}th,td{padding:8px 7px}.player-cell{min-width:0}}
@@ -546,8 +546,7 @@ async function readTournamentScreenshot() {
 
 function extractDartCounterUrl(value) {
   const text = String(value || '').trim();
-  // DartCounter share text may contain the title immediately before the URL,
-  // with or without a space/newline. Match the URL wherever it occurs.
+  // Accept a bare URL, a DartCounter share sentence, or a copied HTML link.
   const match = text.match(/(?:https?:\/\/)?(?:www\.)?dartcounter\.app\/tournaments\/online\/([A-Za-z0-9_-]+)/i);
   if (!match) return '';
   return `https://dartcounter.app/tournaments/online/${match[1]}`;
@@ -562,11 +561,14 @@ function cleanTournamentUrlField() {
 }
 
 function handleTournamentUrlPaste(event) {
-  const pasted = event.clipboardData?.getData('text') || '';
-  const extracted = extractDartCounterUrl(pasted);
+  const plain = event.clipboardData?.getData('text/plain') || event.clipboardData?.getData('text') || '';
+  const html = event.clipboardData?.getData('text/html') || '';
+  const hrefs = [...html.matchAll(/href\s*=\s*["']([^"']+)["']/gi)].map(m => m[1]);
+  const extracted = extractDartCounterUrl(plain) || hrefs.map(extractDartCounterUrl).find(Boolean) || '';
   if (!extracted) return;
   event.preventDefault();
   $('tournamentUrl').value = extracted;
+  $('tournamentAdminStatus').textContent = 'DartCounter-Link übernommen.';
 }
 
 async function saveTournament(event) {
@@ -574,7 +576,8 @@ async function saveTournament(event) {
   if (!isGtlAdmin) return;
   const date = $('tournamentDate').value;
   const time = $('tournamentTime').value;
-  const url = cleanTournamentUrlField();
+  const url = extractDartCounterUrl($('tournamentUrl').value) || cleanTournamentUrlField();
+  if (url) $('tournamentUrl').value = url;
   if (!url || !/^https:\/\/dartcounter\.app\/tournaments\/online\/[A-Za-z0-9_-]+$/i.test(url)) {
     $('tournamentAdminStatus').textContent = 'Bitte einen gültigen DartCounter-Online-Turnierlink eintragen.';
     return;
@@ -634,7 +637,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('tournamentForm').addEventListener('submit', saveTournament);
   // When the user pastes DartCounter's share text, keep only the URL in the field.
   $('tournamentUrl').addEventListener('paste', handleTournamentUrlPaste);
-  $('tournamentUrl').addEventListener('input', cleanTournamentUrlField);
+  $('tournamentUrl').addEventListener('input', () => setTimeout(cleanTournamentUrlField, 0));
   $('tournamentUrl').addEventListener('change', cleanTournamentUrlField);
   $('tournamentUrl').addEventListener('blur', cleanTournamentUrlField);
   $('readTournamentScreenshot').addEventListener('click', readTournamentScreenshot);
