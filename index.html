@@ -400,30 +400,8 @@ function parseTournamentScreenshotText(text) {
   const raw = String(text || '').replace(/\r/g, '\n');
   const clean = raw.replace(/[|]/g,'I').replace(/[ \t]+/g,' ').trim();
 
-  // Turniername: gezielt die Überschrift mit CUP bevorzugen.
-  // Nicht die Beschreibung darunter wählen, nur weil dort ebenfalls "GTL" steht.
-  const lines = raw.split('\n').map(x => x.trim()).filter(Boolean);
-  const titleLine = lines.find(x => /\bCUP\b/i.test(x))
-    || lines.find(x => /\bTOURNAMENT\b/i.test(x))
-    || lines.find(x => /\bGTL\b/i.test(x));
-  let nameValue = '';
-  if (titleLine) {
-    // Titelzeilen beginnen normalerweise direkt mit dem Turniernamen.
-    // OCR-Nachlauf wie "CHECK-IN STARTS IN" oder andere UI-Texte abschneiden.
-    nameValue = titleLine
-      .replace(/^(?:[^\w]*)([A-Z0-9][A-Z0-9 #_.-]{2,90})$/i, '$1')
-      .replace(/\s{2,}/g, ' ')
-      .trim();
-    const cupPos = nameValue.toUpperCase().indexOf('CUP');
-    if (cupPos >= 0) {
-      const prefix = nameValue.slice(0, cupPos).trim();
-      const suffix = nameValue.slice(cupPos + 3).trim();
-      nameValue = `${prefix ? prefix + ' ' : ''}CUP${suffix ? ' ' + suffix : ''}`;
-    }
-    if (nameValue.length > 80) nameValue = nameValue.slice(0,80).trim();
-    if (nameValue) $('tournamentName').value = nameValue;
-  }
-  const nameMatch = nameValue ? [nameValue] : null;
+  // Turniername wird separat aus einem eng zugeschnittenen Titelbildbereich gelesen.
+  const nameMatch = null;
 
   // Datum erkennen und für die Zeit-Suche als Anker verwenden.
   let dateEnd = -1;
@@ -480,36 +458,51 @@ async function readTournamentScreenshot() {
   if (!file) { status.textContent = 'Bitte zuerst einen Screenshot auswählen.'; return; }
   if (!window.Tesseract) { status.textContent = 'Texterkennung konnte nicht geladen werden. Prüfe deine Internetverbindung und lade die Seite neu.'; return; }
   status.textContent = 'Screenshot wird gelesen … bitte kurz warten.';
+  let objectUrl = '';
   try {
     const image = await new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => resolve(img);
       img.onerror = reject;
-      img.src = URL.createObjectURL(file);
+      objectUrl = img.src = URL.createObjectURL(file);
     });
-    const makeCrop = (topRatio, heightRatio) => {
+    const makeCrop = (topRatio, heightRatio, scale=2) => {
       const canvas = document.createElement('canvas');
-      const sx = 0;
       const sy = Math.floor(image.height * topRatio);
-      const sw = image.width;
       const sh = Math.floor(image.height * heightRatio);
-      canvas.width = sw * 2;
-      canvas.height = sh * 2;
+      canvas.width = image.width * scale;
+      canvas.height = sh * scale;
       const ctx = canvas.getContext('2d');
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image, 0, sy, image.width, sh, 0, 0, canvas.width, canvas.height);
       return canvas;
     };
 
-    // Upper crop excludes the phone status bar, preventing its clock from being read as event time.
-    const detailsCrop = makeCrop(0.10, 0.66);
-    // Separate password crop focuses on the PASSWORD panel instead of unrelated digits elsewhere.
-    const passwordCrop = makeCrop(0.66, 0.25);
+    // Details crop excludes the phone status bar; title gets its own crop so
+    // descriptive "About" text cannot be mistaken for the tournament name.
+    const detailsCrop = makeCrop(0.27, 0.42, 2);
+    const titleCrop = makeCrop(0.07, 0.29, 3);
+    const passwordCrop = makeCrop(0.64, 0.27, 3);
 
     const detailsResult = await window.Tesseract.recognize(detailsCrop, 'eng');
-    const detailsText = detailsResult.data.text || '';
-    const detected = parseTournamentScreenshotText(detailsText);
+    const detected = parseTournamentScreenshotText(detailsResult.data.text || '');
+
+    const titleResult = await window.Tesseract.recognize(titleCrop, 'eng', {
+      tessedit_pageseg_mode: '6',
+      preserve_interword_spaces: '1'
+    });
+    const titleLines = String(titleResult.data.text || '').split(/\r?\n/)
+      .map(x => x.replace(/[^A-Z0-9 #_-]/gi,' ').replace(/\s+/g,' ').trim())
+      .filter(Boolean);
+    const titleCandidate = titleLines.find(x => /\bCUP\b/i.test(x) && x.length <= 65)
+      || titleLines.find(x => /\bTOURNAMENT\b/i.test(x) && x.length <= 65);
+    if (titleCandidate) {
+      $('tournamentName').value = titleCandidate;
+      detected.name = true;
+    } else {
+      detected.name = false;
+    }
 
     const passwordResult = await window.Tesseract.recognize(passwordCrop, 'eng', {
       tessedit_char_whitelist: 'PASSWORDpassword0123456789 '
@@ -538,9 +531,10 @@ async function readTournamentScreenshot() {
     status.textContent = missing.length
       ? 'Erkennung abgeschlossen. Bitte kontrolliere die Felder; nicht sicher erkannt: ' + missing.join(', ') + '.'
       : 'Alle Turnierangaben wurden erkannt. Bitte vor dem Veröffentlichen kontrollieren.';
-    URL.revokeObjectURL(image.src);
   } catch (error) {
     status.textContent = 'Screenshot konnte nicht ausgelesen werden: ' + (error.message || error);
+  } finally {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
   }
 }
 
