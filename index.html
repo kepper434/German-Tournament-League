@@ -61,8 +61,18 @@ table{width:100%;border-collapse:collapse;min-width:600px}th,td{padding:10px 12p
 .tournament-admin-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
 .tournament-admin-actions button{margin:0}
 @media(max-width:520px){.nav-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.tournament-fields{grid-template-columns:1fr}}
+
+
+.tournament-screenshot-tools{margin:14px 0 18px;padding:13px;border:1px dashed #168bd0;border-radius:10px;background:#061426}
+.tournament-screenshot-tools label{display:block;color:#b9dfff;font-weight:800;margin-bottom:8px}
+.tournament-screenshot-tools input{display:block;width:100%;color:#dceeff;margin:8px 0}
+.tournament-screenshot-tools button{margin:4px 0}
+.tournament-countdown{margin:12px 0;padding:12px;border:1px solid #168bd0;border-radius:10px;background:linear-gradient(120deg,#0c2b43,#102f2a);text-align:center}
+.tournament-countdown-label{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#b8d9e8;font-weight:800}
+.tournament-countdown-value{font-size:clamp(20px,5vw,29px);font-weight:900;color:#fff;font-variant-numeric:tabular-nums;margin-top:4px}
+.tournament-countdown.started{border-color:#e8794f;background:linear-gradient(120deg,#3b211c,#102f2a)}
 </style>
-</head>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>\n</head>
 <body>
 <header>
 <div class="flag">🇩🇪</div>
@@ -125,6 +135,12 @@ table{width:100%;border-collapse:collapse;min-width:600px}th,td{padding:10px 12p
   <section class="admin-panel tournament-admin" id="tournamentAdminPanel" aria-label="Turnierverwaltung">
     <h2>Turnier verwalten</h2>
     <p class="tournament-admin-hint">Nur der angemeldete GTL-Administrator kann Turniere anlegen, bearbeiten oder löschen.</p>
+    <div class="tournament-screenshot-tools">
+      <label for="tournamentScreenshot">DartCounter-Screenshot hochladen</label>
+      <input id="tournamentScreenshot" type="file" accept="image/*">
+      <button id="readTournamentScreenshot" type="button">Screenshot auslesen</button>
+      <p id="screenshotReadStatus" class="tournament-admin-hint" role="status" aria-live="polite">Erkennt Turniername, Datum, Uhrzeit, Format und Passwort.</p>
+    </div>
     <form id="tournamentForm">
       <input id="tournamentEditId" type="hidden">
       <label for="tournamentName">Turniername</label>
@@ -318,6 +334,10 @@ async function loadTournaments() {
     </div>` : '';
     return `<article class="tournament-card">
       <h3>${escapeTournamentText(t.name)}</h3>
+      <div class="tournament-countdown" data-countdown="${escapeTournamentText(t.starts_at)}">
+        <div class="tournament-countdown-label">Turnierstart in</div>
+        <div class="tournament-countdown-value">--T --:--:--</div>
+      </div>
       <div class="tournament-meta">
         <div><strong>Wochentag:</strong> ${escapeTournamentText(weekday)}</div>
         <div><strong>Datum:</strong> ${escapeTournamentText(date)}</div>
@@ -353,6 +373,67 @@ async function loadTournaments() {
     $('tournamentAdminStatus').textContent = 'Turnier gelöscht.';
   }));
 }
+
+function updateTournamentCountdowns() {
+  const now = Date.now();
+  document.querySelectorAll('[data-countdown]').forEach(box => {
+    const target = new Date(box.dataset.countdown).getTime();
+    const value = box.querySelector('.tournament-countdown-value');
+    if (!Number.isFinite(target) || !value) return;
+    let diff = target - now;
+    if (diff <= 0) {
+      box.classList.add('started');
+      value.textContent = 'Turnier hat begonnen';
+      box.querySelector('.tournament-countdown-label').textContent = 'LIVE / STARTZEIT ERREICHT';
+      return;
+    }
+    const days = Math.floor(diff / 86400000); diff %= 86400000;
+    const hours = Math.floor(diff / 3600000); diff %= 3600000;
+    const minutes = Math.floor(diff / 60000); diff %= 60000;
+    const seconds = Math.floor(diff / 1000);
+    value.textContent = `${days}T ${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}`;
+  });
+}
+let tournamentCountdownTimer = null;
+
+function parseTournamentScreenshotText(text) {
+  const clean = text.replace(/\r/g,' ').replace(/[|]/g,'I').replace(/\s+/g,' ').trim();
+  const nameMatch = clean.match(/([A-Z0-9][A-Z0-9 #_-]{3,80}?(?:GTL|CUP|TOURNAMENT)[A-Z0-9 #_-]*)/i);
+  if (nameMatch) $('tournamentName').value = nameMatch[1].trim().replace(/\s{2,}/g,' ');
+  const dateMatch = clean.match(/\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{4})\b/i);
+  if (dateMatch) {
+    const months = {jan:'01',feb:'02',mar:'03',apr:'04',may:'05',jun:'06',jul:'07',aug:'08',sep:'09',oct:'10',nov:'11',dec:'12'};
+    $('tournamentDate').value = `${dateMatch[3]}-${months[dateMatch[2].slice(0,3).toLowerCase()]}-${dateMatch[1].padStart(2,'0')}`;
+  } else {
+    const numericDate = clean.match(/\b(\d{1,2})[./-](\d{1,2})[./-](\d{4})\b/);
+    if (numericDate) $('tournamentDate').value = `${numericDate[3]}-${numericDate[2].padStart(2,'0')}-${numericDate[1].padStart(2,'0')}`;
+  }
+  const timeMatch = clean.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+  if (timeMatch) $('tournamentTime').value = `${timeMatch[1].padStart(2,'0')}:${timeMatch[2]}`;
+  const formatMatch = clean.match(/\b(Knockout|501(?:\s*(?:DO|Double\s*Out|Master\s*Out))?|Round\s*Robin|Group\s*Stage|League)\b/i);
+  if (formatMatch) $('tournamentFormat').value = formatMatch[1].replace(/\s+/g,' ').trim();
+  const passwordMatch = clean.match(/\bPASSWORD\b\s*[:\-]?\s*([A-Z0-9]{4,20})/i);
+  if (passwordMatch) $('tournamentPassword').value = passwordMatch[1];
+  return { name:!!nameMatch, date:!!dateMatch, time:!!timeMatch, format:!!formatMatch, password:!!passwordMatch };
+}
+async function readTournamentScreenshot() {
+  const file = $('tournamentScreenshot').files?.[0];
+  const status = $('screenshotReadStatus');
+  if (!file) { status.textContent = 'Bitte zuerst einen Screenshot auswählen.'; return; }
+  if (!window.Tesseract) { status.textContent = 'Texterkennung konnte nicht geladen werden. Prüfe deine Internetverbindung und lade die Seite neu.'; return; }
+  status.textContent = 'Screenshot wird gelesen … bitte kurz warten.';
+  try {
+    const result = await window.Tesseract.recognize(file, 'eng');
+    const found = parseTournamentScreenshotText(result.data.text || '');
+    const missing = Object.entries(found).filter(([,ok])=>!ok).map(([key])=>({name:'Turniername',date:'Datum',time:'Uhrzeit',format:'Format',password:'Passwort'}[key]));
+    status.textContent = missing.length
+      ? 'Erkennung abgeschlossen. Bitte kontrolliere die Felder; nicht sicher erkannt: ' + missing.join(', ') + '.'
+      : 'Alle Turnierangaben wurden erkannt. Bitte vor dem Veröffentlichen kontrollieren.';
+  } catch (error) {
+    status.textContent = 'Screenshot konnte nicht ausgelesen werden: ' + (error.message || error);
+  }
+}
+
 async function saveTournament(event) {
   event.preventDefault();
   if (!isGtlAdmin) return;
@@ -416,6 +497,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     $('settingsToggle').setAttribute('aria-expanded', 'false');
   });
   $('tournamentForm').addEventListener('submit', saveTournament);
+  $('readTournamentScreenshot').addEventListener('click', readTournamentScreenshot);
+  updateTournamentCountdowns();
+  if (tournamentCountdownTimer) clearInterval(tournamentCountdownTimer);
+  tournamentCountdownTimer = setInterval(updateTournamentCountdowns, 1000);
   $('cancelTournamentEdit').addEventListener('click', resetTournamentForm);
   $('adminLoginButton').addEventListener('click', async () => {
     const email = $('adminEmail').value.trim(); const password = $('adminPassword').value;
