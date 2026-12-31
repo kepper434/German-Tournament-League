@@ -34,7 +34,7 @@ table{width:100%;border-collapse:collapse;min-width:600px}th,td{padding:10px 12p
 
 .admin-launch{display:block;margin:10px auto 0;background:#082746;border:1px solid #168bd0;color:#eaf8ff;border-radius:8px;padding:9px 18px;font-weight:800;cursor:pointer}
 .admin-panel{display:none;margin:16px 0 20px;padding:16px;border:1px solid #168bd0;border-radius:12px;background:linear-gradient(145deg,#07182b,#030b18);box-shadow:0 0 16px #007bff33}
-.admin-panel.open{display:block}.admin-panel h2{margin:0 0 12px;color:#eaf8ff}.admin-panel input{width:100%;min-width:0;background:#07182b;color:#fff;border:1px solid #087dca;border-radius:8px;padding:11px;font-size:16px;margin:5px 0 10px}.admin-panel button{background:linear-gradient(180deg,#087ec5,#06345d);border:1px solid #168bd0;color:#fff;border-radius:8px;padding:10px 14px;font-weight:800;cursor:pointer;margin:4px 5px 4px 0}.admin-panel button.secondary{background:#10243a}.admin-panel button.danger{background:#4b1820;border-color:#a33}.admin-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.admin-grid label{font-size:13px;color:#b9dfff}.admin-status{font-size:14px;color:#b9dfff;margin:8px 0;min-height:20px}.admin-list{margin-top:12px;max-height:300px;overflow:auto;border:1px solid #17466b;border-radius:8px}.admin-list-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;border-bottom:1px solid #17466b;font-size:14px}.admin-list-row:last-child{border-bottom:0}.admin-list-row span{min-width:0;overflow-wrap:anywhere}.admin-hidden{display:none!important}@media(max-width:520px){.admin-grid{grid-template-columns:1fr}.admin-panel{padding:12px}}
+.admin-panel.open{display:block}.admin-panel h2{margin:0 0 12px;color:#eaf8ff}.admin-panel input{width:100%;min-width:0;background:#07182b;color:#fff;border:1px solid #087dca;border-radius:8px;padding:11px;font-size:16px;margin:5px 0 10px}.admin-panel button{background:linear-gradient(180deg,#087ec5,#06345d);border:1px solid #168bd0;color:#fff;border-radius:8px;padding:10px 14px;font-weight:800;cursor:pointer;margin:4px 5px 4px 0}.admin-panel button.secondary{background:#10243a}.admin-panel button.danger{background:#4b1820;border-color:#a33}.admin-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.admin-grid label{font-size:13px;color:#b9dfff}.admin-status{font-size:14px;color:#b9dfff;margin:8px 0;min-height:20px}.admin-list{margin-top:12px;max-height:300px;overflow:auto;border:1px solid #17466b;border-radius:8px}.admin-list-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;border-bottom:1px solid #17466b;font-size:14px}.admin-list-row:last-child{border-bottom:0}.admin-list-row span{min-width:0;overflow-wrap:anywhere}.player-autocomplete{position:relative;width:100%}.player-suggestions{display:none;position:absolute;z-index:1000;top:calc(100% - 8px);left:0;right:0;max-height:240px;overflow-y:auto;background:#07182b;border:1px solid #168bd0;border-radius:0 0 10px 10px;box-shadow:0 10px 24px #0009}.player-suggestions.open{display:block}.player-suggestion{display:block;width:100%;margin:0!important;padding:12px 14px!important;text-align:left;background:#0b2947!important;border:0!important;border-bottom:1px solid #17466b!important;border-radius:0!important;color:#f4f8ff!important;font-size:16px!important}.player-suggestion:last-child{border-bottom:0!important}.player-suggestion:active,.player-suggestion:focus{background:#125080!important}.player-suggestion small{display:block;color:#9bb2ca;font-weight:400;margin-top:3px}.admin-hidden{display:none!important}@media(max-width:520px){.admin-grid{grid-template-columns:1fr}.admin-panel{padding:12px}}
 
 </style>
 </head>
@@ -58,7 +58,7 @@ table{width:100%;border-collapse:collapse;min-width:600px}th,td{padding:10px 12p
   <div id="adminTools" class="admin-hidden">
     <div class="admin-status" id="adminWelcome">Angemeldet.</div>
     <form id="playerForm">
-      <input id="playerName" maxlength="80" required placeholder="Spielername eingeben oder auswählen …" list="playerNameSuggestions" autocomplete="off" aria-label="Spielername – Vorschläge erscheinen beim Tippen"><datalist id="playerNameSuggestions"></datalist>
+      <div class="player-autocomplete"><input id="playerName" maxlength="80" required placeholder="Spielername eingeben oder auswählen …" autocomplete="off" aria-label="Spielername – Vorschläge erscheinen beim Tippen" aria-controls="playerNameSuggestions" aria-expanded="false"><div id="playerNameSuggestions" class="player-suggestions" role="listbox" aria-label="Spielervorschläge"></div></div>
       <div class="admin-grid">
         <label>Punkte<input id="playerPoints" type="number" min="0" step="1" value="0" required></label>
         <label>Siege<input id="playerWins" type="number" min="0" step="1" value="0" required></label>
@@ -155,8 +155,35 @@ function renderAdminList() {
   const list = $('adminPlayerList'); if (!list) return;
   if (!activePlayers.length) { list.innerHTML = '<div class="admin-list-row">Noch keine Spieler in der Datenbank.</div>'; return; }
   list.innerHTML = activePlayers.map(p => `<div class="admin-list-row"><span><b>${escapeHtml(p.name)}</b><br>${Number(p.points)||0} Punkte · ${Number(p.wins)||0} Siege</span><span><button type="button" data-edit="${p.id}" class="secondary">Bearbeiten</button><button type="button" data-delete="${p.id}" class="danger">Löschen</button></span></div>`).join('');
-  const suggestions = $('playerNameSuggestions');
-  if (suggestions) suggestions.innerHTML = activePlayers.map(p => `<option value="${escapeHtml(p.name).replace(/"/g, '&quot;')}"></option>`).join('');
+}
+function closePlayerSuggestions() {
+  const box = $('playerNameSuggestions');
+  if (box) { box.classList.remove('open'); box.innerHTML = ''; }
+  const input = $('playerName');
+  if (input) input.setAttribute('aria-expanded', 'false');
+}
+function showPlayerSuggestions(query) {
+  const box = $('playerNameSuggestions');
+  const input = $('playerName');
+  if (!box || !input) return;
+  const q = query.trim().toLocaleLowerCase('de-DE');
+  if (!q) { closePlayerSuggestions(); return; }
+  const matches = activePlayers.filter(p => p.name.toLocaleLowerCase('de-DE').includes(q)).slice(0, 10);
+  if (!matches.length) { closePlayerSuggestions(); return; }
+  box.innerHTML = matches.map(p => `<button type="button" class="player-suggestion" role="option" data-suggest-player="${String(p.id).replace(/[^0-9]/g, '')}">${escapeHtml(p.name)}<small>${Number(p.points)||0} Punkte · ${Number(p.wins)||0} Siege</small></button>`).join('');
+  box.classList.add('open');
+  input.setAttribute('aria-expanded', 'true');
+}
+function selectAdminPlayer(player) {
+  if (!player) return;
+  editingPlayerId = player.id;
+  $('playerName').value = player.name;
+  $('playerPoints').value = player.points;
+  $('playerWins').value = player.wins;
+  $('savePlayerButton').textContent = 'Änderungen speichern';
+  $('cancelEditButton').classList.remove('admin-hidden');
+  closePlayerSuggestions();
+  setAdminStatus(`Bestehenden Spieler „${player.name}“ ausgewählt – Werte bearbeiten und speichern.`);
 }
 async function checkAdminSession() {
   const { data: { user } } = await supabaseClient.auth.getUser();
@@ -173,7 +200,7 @@ async function checkAdminSession() {
   await loadPlayers();
 }
 function resetPlayerForm() {
-  editingPlayerId = null; $('playerForm').reset(); $('playerPoints').value = '0'; $('playerWins').value = '0';
+  editingPlayerId = null; $('playerForm').reset(); $('playerPoints').value = '0'; $('playerWins').value = '0'; closePlayerSuggestions();
   $('savePlayerButton').textContent = 'Spieler hinzufügen'; $('cancelEditButton').classList.add('admin-hidden');
 }
 document.addEventListener('DOMContentLoaded', async () => {
@@ -203,25 +230,41 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (result.error) { setAdminStatus('Speichern fehlgeschlagen: ' + result.error.message, true); return; }
     resetPlayerForm(); await loadPlayers(); setAdminStatus('Spielerdaten gespeichert.');
   });
+  $('playerName').addEventListener('input', event => {
+    // Wenn ein anderer Name eingegeben wird, zunächst nicht versehentlich den zuvor gewählten Datensatz ändern.
+    if (editingPlayerId !== null) {
+      const current = activePlayers.find(p => p.id === editingPlayerId);
+      if (!current || event.target.value.trim() !== current.name) {
+        editingPlayerId = null;
+        $('savePlayerButton').textContent = 'Spieler hinzufügen';
+        $('cancelEditButton').classList.add('admin-hidden');
+      }
+    }
+    showPlayerSuggestions(event.target.value);
+  });
+  $('playerNameSuggestions').addEventListener('click', event => {
+    const option = event.target.closest('[data-suggest-player]');
+    if (!option) return;
+    const player = activePlayers.find(p => String(p.id) === option.dataset.suggestPlayer);
+    selectAdminPlayer(player);
+  });
+  $('playerName').addEventListener('focus', () => {
+    if ($('playerName').value.trim()) showPlayerSuggestions($('playerName').value);
+  });
+  document.addEventListener('click', event => {
+    if (!event.target.closest('.player-autocomplete')) closePlayerSuggestions();
+  });
   $('playerName').addEventListener('change', () => {
     const enteredName = $('playerName').value.trim();
     const existing = activePlayers.find(p => p.name.trim().toLocaleLowerCase('de-DE') === enteredName.toLocaleLowerCase('de-DE'));
-    if (!existing) return;
-    editingPlayerId = existing.id;
-    $('playerName').value = existing.name;
-    $('playerPoints').value = existing.points;
-    $('playerWins').value = existing.wins;
-    $('savePlayerButton').textContent = 'Änderungen speichern';
-    $('cancelEditButton').classList.remove('admin-hidden');
-    setAdminStatus(`Bestehenden Spieler „${existing.name}“ ausgewählt – Werte bearbeiten und speichern.`);
+    if (existing) selectAdminPlayer(existing);
   });
   $('cancelEditButton').addEventListener('click', resetPlayerForm);
   $('adminPlayerList').addEventListener('click', async event => {
     const editButton = event.target.closest('[data-edit]'); const deleteButton = event.target.closest('[data-delete]');
     if (editButton) {
       const p = activePlayers.find(item => String(item.id) === editButton.dataset.edit); if (!p) return;
-      editingPlayerId = p.id; $('playerName').value = p.name; $('playerPoints').value = p.points; $('playerWins').value = p.wins;
-      $('savePlayerButton').textContent = 'Änderungen speichern'; $('cancelEditButton').classList.remove('admin-hidden'); $('playerName').focus();
+      selectAdminPlayer(p); $('playerName').focus();
     }
     if (deleteButton) {
       const p = activePlayers.find(item => String(item.id) === deleteButton.dataset.delete); if (!p || !confirm(`Spieler „${p.name}“ wirklich löschen?`)) return;
