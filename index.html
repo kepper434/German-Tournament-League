@@ -151,7 +151,7 @@ table{width:100%;border-collapse:collapse;min-width:600px}th,td{padding:10px 12p
         <label>Turnierformat<input id="tournamentFormat" type="text" maxlength="80" required placeholder="z. B. 501 Double Out"></label>
       </div>
       <label for="tournamentUrl">DartCounter-Turnierlink</label>
-      <input id="tournamentUrl" type="url" required placeholder="https://dartcounter.app/tournaments/online/...">
+      <input id="tournamentUrl" type="text" inputmode="url" autocomplete="off" required placeholder="https://dartcounter.app/tournaments/online/...">
       <label for="tournamentPassword">Turnierpasswort</label>
       <input id="tournamentPassword" type="text" maxlength="100" placeholder="Passwort für Teilnehmer">
       <button id="saveTournamentButton" type="submit">Turnier veröffentlichen</button>
@@ -495,9 +495,15 @@ async function readTournamentScreenshot() {
     const titleLines = String(titleResult.data.text || '').split(/\r?\n/)
       .map(x => x.replace(/[^A-Z0-9 #_-]/gi,' ').replace(/\s+/g,' ').trim())
       .filter(Boolean);
-    const titleCandidate = titleLines.find(x => /\bCUP\b/i.test(x) && x.length <= 65)
+    let titleCandidate = titleLines.find(x => /\bCUP\b/i.test(x) && x.length <= 65)
       || titleLines.find(x => /\bTOURNAMENT\b/i.test(x) && x.length <= 65);
     if (titleCandidate) {
+      titleCandidate = titleCandidate.replace(/^[O0Q]UNDAY\b/i, 'SUNDAY')
+        .replace(/^ATURDAY\b/i, 'SATURDAY')
+        .replace(/^[5S]ATURDAY\b/i, 'SATURDAY')
+        .replace(/^[O0]ONDAY\b/i, 'MONDAY')
+        .replace(/\s+/g, ' ')
+        .trim();
       $('tournamentName').value = titleCandidate;
       detected.name = true;
     } else {
@@ -540,9 +546,11 @@ async function readTournamentScreenshot() {
 
 function extractDartCounterUrl(value) {
   const text = String(value || '').trim();
-  // Extract only the actual URL even if DartCounter copied a label before it.
-  const match = text.match(/https?:\/\/(?:www\.)?dartcounter\.app\/tournaments\/online\/[A-Za-z0-9_-]+/i);
-  return match ? match[0].replace(/^http:/i, 'https:') : '';
+  // DartCounter share text may contain the title immediately before the URL,
+  // with or without a space/newline. Match the URL wherever it occurs.
+  const match = text.match(/(?:https?:\/\/)?(?:www\.)?dartcounter\.app\/tournaments\/online\/([A-Za-z0-9_-]+)/i);
+  if (!match) return '';
+  return `https://dartcounter.app/tournaments/online/${match[1]}`;
 }
 
 function cleanTournamentUrlField() {
@@ -551,6 +559,14 @@ function cleanTournamentUrlField() {
   const extracted = extractDartCounterUrl(field.value);
   if (extracted) field.value = extracted;
   return extracted;
+}
+
+function handleTournamentUrlPaste(event) {
+  const pasted = event.clipboardData?.getData('text') || '';
+  const extracted = extractDartCounterUrl(pasted);
+  if (!extracted) return;
+  event.preventDefault();
+  $('tournamentUrl').value = extracted;
 }
 
 async function saveTournament(event) {
@@ -617,6 +633,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
   $('tournamentForm').addEventListener('submit', saveTournament);
   // When the user pastes DartCounter's share text, keep only the URL in the field.
+  $('tournamentUrl').addEventListener('paste', handleTournamentUrlPaste);
   $('tournamentUrl').addEventListener('input', cleanTournamentUrlField);
   $('tournamentUrl').addEventListener('change', cleanTournamentUrlField);
   $('tournamentUrl').addEventListener('blur', cleanTournamentUrlField);
